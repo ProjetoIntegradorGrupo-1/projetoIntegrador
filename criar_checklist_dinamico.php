@@ -48,9 +48,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if (!empty($_POST['perguntas']) && is_array($_POST['perguntas'])) {
             $stmtPerg = $pdo->prepare("
                 INSERT INTO Checklist_Perguntas (
-                    id_checklist, categoria, id_pergunta_pai, condicao_pai, ordem, texto, tipo, obrigatorio, resposta_esperada, orientacao
+                    id_checklist, categoria, id_pergunta_pai, condicao_pai, ordem, texto, tipo, obrigatorio, permite_foto, resposta_esperada, orientacao
                 ) VALUES (
-                    :id_chk, :cat, :id_pai, :cond, :ordem, :texto, :tipo, :obrig, :esp, :ori
+                    :id_chk, :cat, :id_pai, :cond, :ordem, :texto, :tipo, :obrig, :foto, :esp, :ori
                 )
             ");
             $ordem = 1;
@@ -69,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     ':texto'  => $textoP,
                     ':tipo'   => $p['tipo'] ?? 'sim_nao',
                     ':obrig'  => isset($p['obrigatorio']) ? 1 : 0,
+                    ':foto'   => 0,
                     ':esp'    => ($p['tipo'] ?? 'sim_nao') === 'sim_nao' ? ($p['resposta_esperada'] ?? 'sim') : null,
                     ':ori'    => trim($p['orientacao'] ?? '')
                 ]);
@@ -79,6 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     foreach ($p['subperguntas'] as $sub) {
                         $textoSub = trim($sub['texto'] ?? '');
                         if ($textoSub === '') continue;
+                        $tipoSub = $sub['tipo'] ?? 'texto_foto';
+                        $permiteFoto = (isset($sub['permite_foto']) || in_array($tipoSub, ['texto_foto', 'foto'], true)) ? 1 : 0;
                         $stmtPerg->execute([
                             ':id_chk' => $idChecklist,
                             ':cat'    => null,
@@ -86,8 +89,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                             ':cond'   => $sub['condicao'] ?? 'sim',
                             ':ordem'  => $subOrdem++,
                             ':texto'  => $textoSub,
-                            ':tipo'   => $sub['tipo'] ?? 'texto',
+                            ':tipo'   => $tipoSub,
                             ':obrig'  => isset($sub['obrigatorio']) ? 1 : 0,
+                            ':foto'   => $permiteFoto,
                             ':esp'    => null,
                             ':ori'    => null
                         ]);

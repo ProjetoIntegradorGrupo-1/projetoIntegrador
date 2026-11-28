@@ -200,15 +200,23 @@
                         </div>
                     </div>
                     <div class="row">
-                        <div class="col-md-6 mb-2">
+                        <div class="col-md-5 mb-2">
                             <label class="form-label small fw-semibold">Tipo de Resposta</label>
                             <select name="perguntas[${idPai}][subperguntas][${subId}][tipo]" class="form-select form-select-sm" required>
-                                <option value="texto" selected>Texto Curto (Observação)</option>
+                                <option value="texto_foto" selected>Texto Curto + Foto da Avaria</option>
+                                <option value="texto">Apenas Texto Curto (Observação)</option>
+                                <option value="foto">Apenas Foto da Avaria</option>
                                 <option value="sim_nao">Sim / Não</option>
                                 <option value="numero">Número</option>
                             </select>
                         </div>
-                        <div class="col-md-6 mb-2 d-flex align-items-end">
+                        <div class="col-md-4 mb-2 d-flex align-items-end">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" name="perguntas[${idPai}][subperguntas][${subId}][permite_foto]" value="1" id="sub_foto_${idPai}_${subId}" checked>
+                                <label class="form-check-label small fw-semibold text-primary" for="sub_foto_${idPai}_${subId}"><i class="bi bi-camera-fill me-1"></i>Incluir campo de foto</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-2 d-flex align-items-end">
                             <div class="form-check mb-1">
                                 <input class="form-check-input" type="checkbox" name="perguntas[${idPai}][subperguntas][${subId}][obrigatorio]" value="1" id="sub_req_${idPai}_${subId}" checked>
                                 <label class="form-check-label small" for="sub_req_${idPai}_${subId}">Obrigatória se visível</label>

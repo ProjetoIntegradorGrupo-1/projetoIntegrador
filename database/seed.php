@@ -186,7 +186,8 @@ function axion_garantir_estrutura(PDO $pdo): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ");
     axion_garantir_colunas($pdo, 'Checklist_Perguntas', [
-        'categoria' => "VARCHAR(50) DEFAULT NULL AFTER id_checklist",
+        'categoria'    => "VARCHAR(50) DEFAULT NULL AFTER id_checklist",
+        'permite_foto' => "TINYINT(1) NOT NULL DEFAULT 0 AFTER obrigatorio",
     ]);
 
     // 5. Tabela Checklist_Execucoes (Checklists preenchidos / Vistorias)
@@ -262,11 +263,17 @@ function axion_garantir_estrutura(PDO $pdo): void {
             id_pergunta_pai INT DEFAULT NULL,
             pergunta_texto VARCHAR(255) NOT NULL,
             resposta VARCHAR(255) DEFAULT NULL,
+            foto_resposta VARCHAR(255) DEFAULT NULL,
             resposta_esperada VARCHAR(20) DEFAULT NULL,
             conforme TINYINT(1) DEFAULT NULL,
             INDEX idx_resp_execucao (id_execucao)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ");
+    axion_garantir_colunas($pdo, 'Checklist_Respostas', [
+        'foto_resposta' => "VARCHAR(255) DEFAULT NULL AFTER resposta",
+    ]);
+    // Subperguntas de texto já existentes passam a aceitar foto da avaria por padrão
+    $pdo->exec("UPDATE Checklist_Perguntas SET permite_foto = 1 WHERE id_pergunta_pai IS NOT NULL AND tipo = 'texto' AND permite_foto = 0");
     // 7. Locações: o cliente pede um veículo disponível; admin/supervisor aprova e depois registra a devolução.
     //    status: pendente | ativa (aprovada, carro com o cliente) | recusada | cancelada | devolvida
     $pdo->exec("

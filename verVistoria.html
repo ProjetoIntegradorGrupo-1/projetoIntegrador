@@ -159,10 +159,13 @@
                 const badgeCat = (!ehSub && r.categoria)
                     ? ` <span class="badge bg-light text-secondary border ms-1">${e(NOMES_CAT[r.categoria] || r.categoria)}</span>`
                     : '';
+                const fotoItem = r.foto_resposta_url
+                    ? `<div class="mt-1"><a href="${e(r.foto_resposta_url)}" target="_blank" title="Ver foto ampliada"><img src="${e(r.foto_resposta_url)}" alt="Foto da avaria" style="max-height:90px;max-width:160px;border-radius:6px;border:1px solid #dee2e6;object-fit:cover"></a></div>`
+                    : '';
                 return `<tr class="${r.conforme !== null && Number(r.conforme) === 0 ? 'table-danger' : ''}">
                     <td class="small text-muted">${ehSub ? '↳' : ++n}</td>
                     <td class="${ehSub ? 'ps-4 small' : ''}">${e(r.pergunta_texto)}${badgeCat}</td>
-                    <td class="fw-semibold">${e(fmtResp(r.resposta))}</td>
+                    <td class="fw-semibold">${e(fmtResp(r.resposta))}${fotoItem}</td>
                     <td class="small text-muted">${r.resposta_esperada ? e(fmtResp(r.resposta_esperada)) : '-'}</td>
                     <td>${conf}</td>
                 </tr>`;

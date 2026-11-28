@@ -743,10 +743,11 @@ if ($acao === 'salvar_edicao_checklist' && $ehPost) {
         ->execute([':id_veic' => $idVeiculo, ':titulo' => $titulo, ':cat' => $categoria, ':desc' => $descricao, ':st' => $novoStatus, ':st2' => $novoStatus, ':st3' => $novoStatus, ':eu' => $eu['id'], ':id' => $id]);
 
     if (!empty($_POST['perguntas']) && is_array($_POST['perguntas'])) {
-        // Atualiza as perguntas principais (com sua própria categoria) preservando as subperguntas condicionais já cadastradas
+        // Atualiza as perguntas principais (com sua própria categoria) e suas subperguntas condicionais (com opção de foto)
         $idsMantidos = [];
-        $stmtUpd = $pdo->prepare("UPDATE Checklist_Perguntas SET categoria = :cat, ordem = :ordem, texto = :texto, tipo = :tipo, obrigatorio = :obrig, resposta_esperada = :esp, orientacao = :ori WHERE id_pergunta = :idp AND id_checklist = :id_chk");
-        $stmtIns = $pdo->prepare("INSERT INTO Checklist_Perguntas (id_checklist, categoria, ordem, texto, tipo, obrigatorio, resposta_esperada, orientacao) VALUES (:id_chk, :cat, :ordem, :texto, :tipo, :obrig, :esp, :ori)");
+        $stmtUpd = $pdo->prepare("UPDATE Checklist_Perguntas SET categoria = :cat, ordem = :ordem, texto = :texto, tipo = :tipo, obrigatorio = :obrig, permite_foto = :foto, resposta_esperada = :esp, orientacao = :ori WHERE id_pergunta = :idp AND id_checklist = :id_chk");
+        $stmtIns = $pdo->prepare("INSERT INTO Checklist_Perguntas (id_checklist, categoria, id_pergunta_pai, condicao_pai, ordem, texto, tipo, obrigatorio, permite_foto, resposta_esperada, orientacao) VALUES (:id_chk, :cat, :id_pai, :cond, :ordem, :texto, :tipo, :obrig, :foto, :esp, :ori)");
+        $stmtUpdSub = $pdo->prepare("UPDATE Checklist_Perguntas SET condicao_pai = :cond, ordem = :ordem, texto = :texto, tipo = :tipo, obrigatorio = :obrig, permite_foto = :foto WHERE id_pergunta = :idp AND id_checklist = :id_chk");
         $ordem = 1;
         foreach ($_POST['perguntas'] as $p) {
             $texto = trim($p['texto'] ?? '');
@@ -755,7 +756,7 @@ if ($acao === 'salvar_edicao_checklist' && $ehPost) {
             if (!in_array($catP, AXION_CATEGORIAS_CHECKLIST, true)) $catP = 'outros';
             $dados = [
                 ':id_chk' => $id, ':cat' => $catP, ':ordem' => $ordem++, ':texto' => $texto, ':tipo' => $p['tipo'] ?? 'sim_nao',
-                ':obrig' => isset($p['obrigatorio']) ? 1 : 0,
+                ':obrig' => isset($p['obrigatorio']) ? 1 : 0, ':foto' => 0,
                 ':esp' => ($p['tipo'] ?? 'sim_nao') === 'sim_nao' ? ($p['resposta_esperada'] ?? 'sim') : null, ':ori' => trim($p['orientacao'] ?? '')
             ];
             $idp = (int)($p['id_pergunta'] ?? 0);
@@ -763,8 +764,47 @@ if ($acao === 'salvar_edicao_checklist' && $ehPost) {
                 $stmtUpd->execute($dados + [':idp' => $idp]);
                 $idsMantidos[] = $idp;
             } else {
-                $stmtIns->execute($dados);
-                $idsMantidos[] = (int)$pdo->lastInsertId();
+                $stmtIns->execute($dados + [':id_pai' => null, ':cond' => null]);
+                $idp = (int)$pdo->lastInsertId();
+                $idsMantidos[] = $idp;
+            }
+
+            // Subperguntas desta pergunta principal
+            $idsSubsMantidos = [];
+            if (!empty($p['subperguntas']) && is_array($p['subperguntas'])) {
+                $subOrdem = 1;
+                foreach ($p['subperguntas'] as $sub) {
+                    $textoSub = trim($sub['texto'] ?? '');
+                    if ($textoSub === '') continue;
+                    $tipoSub = $sub['tipo'] ?? 'texto_foto';
+                    $permiteFotoSub = (isset($sub['permite_foto']) || in_array($tipoSub, ['texto_foto', 'foto'], true)) ? 1 : 0;
+                    $idSub = (int)($sub['id_pergunta'] ?? 0);
+                    if ($idSub > 0) {
+                        $stmtUpdSub->execute([
+                            ':cond' => $sub['condicao'] ?? 'sim', ':ordem' => $subOrdem++, ':texto' => $textoSub,
+                            ':tipo' => $tipoSub, ':obrig' => isset($sub['obrigatorio']) ? 1 : 0, ':foto' => $permiteFotoSub,
+                            ':idp' => $idSub, ':id_chk' => $id
+                        ]);
+                        $idsSubsMantidos[] = $idSub;
+                    } else {
+                        $stmtIns->execute([
+                            ':id_chk' => $id, ':cat' => null, ':id_pai' => $idp, ':cond' => $sub['condicao'] ?? 'sim',
+                            ':ordem' => $subOrdem++, ':texto' => $textoSub, ':tipo' => $tipoSub,
+                            ':obrig' => isset($sub['obrigatorio']) ? 1 : 0, ':foto' => $permiteFotoSub, ':esp' => null, ':ori' => null
+                        ]);
+                        $idsSubsMantidos[] = (int)$pdo->lastInsertId();
+                    }
+                }
+            }
+            // Remove subperguntas que foram excluídas na tela de edição
+            if (isset($p['subperguntas'])) {
+                $stSubsAtuais = $pdo->prepare("SELECT id_pergunta FROM Checklist_Perguntas WHERE id_checklist = :id AND id_pergunta_pai = :pai");
+                $stSubsAtuais->execute([':id' => $id, ':pai' => $idp]);
+                foreach ($stSubsAtuais->fetchAll(PDO::FETCH_COLUMN) as $idSubAnt) {
+                    if (!in_array((int)$idSubAnt, $idsSubsMantidos, true)) {
+                        $pdo->prepare("DELETE FROM Checklist_Perguntas WHERE id_pergunta = :s")->execute([':s' => $idSubAnt]);
+                    }
+                }
             }
         }
         // Remove perguntas principais que saíram do formulário (e as subperguntas delas)
@@ -940,6 +980,10 @@ if ($acao === 'registrar_vistoria' && $ehPost) {
     }
     $linhas = [];
     $naoConforme = false;
+    $primeiraFotoSub = null;
+    $textosSubperguntas = [];
+    $fotosUpload = $_FILES['fotos_respostas'] ?? null;
+
     foreach ($perguntas as $p) {
         $idp = (int)$p['id_pergunta'];
         $resp = trim((string)($respostasPost[$idp] ?? ''));
@@ -948,17 +992,48 @@ if ($acao === 'registrar_vistoria' && $ehPost) {
             $respPai = $respostasPrincipais[$p['id_pergunta_pai']] ?? '';
             if ($respPai !== strtolower((string)$p['condicao_pai'])) continue;
         }
-        if ($resp === '' && (int)$p['obrigatorio'] === 1) $voltar('resposta_obrigatoria');
+
+        // Verifica se foi enviada foto nesta pergunta/subpergunta
+        $nomeFotoResp = null;
+        if ($fotosUpload && isset($fotosUpload['error'][$idp]) && $fotosUpload['error'][$idp] === UPLOAD_ERR_OK) {
+            $tmpName = $fotosUpload['tmp_name'][$idp];
+            $sizeArq = (int)($fotosUpload['size'][$idp] ?? 0);
+            if ($sizeArq > 8 * 1024 * 1024) $voltar('arquivo_muito_grande');
+            $infoImg = @getimagesize($tmpName);
+            $extImg = $infoImg ? (['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$infoImg['mime']] ?? null) : null;
+            if (!$extImg) $voltar('arquivo_nao_e_imagem');
+            $dirVist = __DIR__ . '/../uploads/vistorias';
+            if (!is_dir($dirVist)) mkdir($dirVist, 0775, true);
+            $nomeFotoResp = 'resp_' . $idp . '_' . bin2hex(random_bytes(8)) . '.' . $extImg;
+            if (move_uploaded_file($tmpName, "$dirVist/$nomeFotoResp")) {
+                if (!$primeiraFotoSub) $primeiraFotoSub = $nomeFotoResp;
+            } else {
+                $nomeFotoResp = null;
+            }
+        }
+
+        if ($p['tipo'] === 'foto') {
+            if (!$nomeFotoResp && (int)$p['obrigatorio'] === 1) $voltar('resposta_obrigatoria');
+            if ($resp === '') $resp = $nomeFotoResp ? 'Foto anexada' : '';
+        } else {
+            if ($resp === '' && (int)$p['obrigatorio'] === 1) $voltar('resposta_obrigatoria');
+        }
+
+        if ($p['id_pergunta_pai'] !== null && $resp !== '') {
+            $textosSubperguntas[] = $p['texto'] . ' ' . $resp;
+        }
+
         $conforme = null;
         if ($p['tipo'] === 'sim_nao' && $p['resposta_esperada'] && $resp !== '') {
             $conforme = (strtolower($resp) === strtolower($p['resposta_esperada'])) ? 1 : 0;
             if ($conforme === 0) $naoConforme = true;
         }
-        $linhas[] = [$idp, $p['id_pergunta_pai'], $p['texto'], mb_substr($resp, 0, 255), $p['tipo'] === 'sim_nao' ? $p['resposta_esperada'] : null, $conforme];
+        $linhas[] = [$idp, $p['id_pergunta_pai'], $p['texto'], mb_substr($resp, 0, 255), $nomeFotoResp, $p['tipo'] === 'sim_nao' ? $p['resposta_esperada'] : null, $conforme];
     }
     // O usuário ainda pode marcar avaria encontrada fora das perguntas
     if (($_POST['status_conformidade'] ?? '') === 'nao_conforme') $naoConforme = true;
     $status = $naoConforme ? 'nao_conforme' : 'conforme';
+    $resumoSub = !empty($textosSubperguntas) ? mb_substr(implode("\n", $textosSubperguntas), 0, 5000) : null;
 
     $pdo->beginTransaction();
     if ($edicao) {
@@ -968,8 +1043,16 @@ if ($acao === 'registrar_vistoria' && $ehPost) {
                       . ($limparAvaria ? ", detalhes_nao_conformidade = NULL, foto_evidencia = NULL" : '') . " WHERE id_execucao = :id")
             ->execute([':chk' => $idChecklist, ':km' => $km, ':st' => $status, ':obs' => mb_substr(trim($_POST['observacoes'] ?? ''), 0, 2000), ':id' => $idEditar]);
         if ($limparAvaria && $edicao['foto_evidencia']) @unlink(__DIR__ . '/../uploads/vistorias/' . basename($edicao['foto_evidencia']));
+        if (!$limparAvaria) {
+            if ($primeiraFotoSub && empty($edicao['foto_evidencia'])) {
+                $pdo->prepare("UPDATE Checklist_Execucoes SET foto_evidencia = :f WHERE id_execucao = :id")->execute([':f' => $primeiraFotoSub, ':id' => $idEditar]);
+            }
+            if ($resumoSub && empty($edicao['detalhes_nao_conformidade'])) {
+                $pdo->prepare("UPDATE Checklist_Execucoes SET detalhes_nao_conformidade = :d WHERE id_execucao = :id")->execute([':d' => $resumoSub, ':id' => $idEditar]);
+            }
+        }
         $pdo->prepare("DELETE FROM Checklist_Respostas WHERE id_execucao = :id")->execute([':id' => $idEditar]);
-        $stR = $pdo->prepare("INSERT INTO Checklist_Respostas (id_execucao, id_pergunta, id_pergunta_pai, pergunta_texto, resposta, resposta_esperada, conforme) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stR = $pdo->prepare("INSERT INTO Checklist_Respostas (id_execucao, id_pergunta, id_pergunta_pai, pergunta_texto, resposta, foto_resposta, resposta_esperada, conforme) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
         foreach ($linhas as $l) $stR->execute(array_merge([$idEditar], $l));
         $novoKm = $kmVeioDaVistoria ? max($kmBase, $km) : max((int)$veiculo['km_rodado'], $km);
         $pdo->prepare("UPDATE Veiculos SET km_rodado = :km WHERE id_veiculo = :id")->execute([':km' => $novoKm, ':id' => $veiculo['id_veiculo']]);
@@ -980,17 +1063,20 @@ if ($acao === 'registrar_vistoria' && $ehPost) {
     $pdo->prepare("
         INSERT INTO Checklist_Execucoes (
             id_checklist, id_veiculo, placa_veiculo, id_motorista, nome_motorista, id_vistoriador, nome_vistoriador,
-            id_registrado_por, data_vistoria, hora_vistoria, km_rodado, status_conformidade, observacoes, id_locacao, tipo_locacao
-        ) VALUES (:chk, :veic, :placa, :id_mot, :mot, :id_vist, :vist, :reg, CURDATE(), CURTIME(), :km, :st, :obs, :loc, :tloc)
+            id_registrado_por, data_vistoria, hora_vistoria, km_rodado, status_conformidade, observacoes,
+            detalhes_nao_conformidade, foto_evidencia, id_locacao, tipo_locacao
+        ) VALUES (:chk, :veic, :placa, :id_mot, :mot, :id_vist, :vist, :reg, CURDATE(), CURTIME(), :km, :st, :obs, :det, :foto, :loc, :tloc)
     ")->execute([
         ':chk' => $idChecklist, ':veic' => $veiculo['id_veiculo'], ':placa' => $veiculo['placa'],
         ':id_mot' => $motorista['id_usuario'], ':mot' => $motorista['nome'],
         ':id_vist' => $vistoriador['id_usuario'], ':vist' => $vistoriador['nome'],
         ':reg' => $eu['id'], ':km' => $km, ':st' => $status, ':obs' => mb_substr(trim($_POST['observacoes'] ?? ''), 0, 2000),
+        ':det' => $status === 'nao_conforme' ? $resumoSub : null,
+        ':foto' => $status === 'nao_conforme' ? $primeiraFotoSub : null,
         ':loc' => $locacaoVist ? $locacaoVist['id_locacao'] : null, ':tloc' => $tipoLocacao
     ]);
     $idExec = (int)$pdo->lastInsertId();
-    $stR = $pdo->prepare("INSERT INTO Checklist_Respostas (id_execucao, id_pergunta, id_pergunta_pai, pergunta_texto, resposta, resposta_esperada, conforme) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $stR = $pdo->prepare("INSERT INTO Checklist_Respostas (id_execucao, id_pergunta, id_pergunta_pai, pergunta_texto, resposta, foto_resposta, resposta_esperada, conforme) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     foreach ($linhas as $l) {
         $stR->execute(array_merge([$idExec], $l));
     }
@@ -1133,13 +1219,17 @@ if ($acao === 'obter_vistoria') {
     $id = (int)($_GET['id'] ?? 0);
     $v = axion_carregar_vistoria($pdo, $eu, $id);
     if (!$v) axion_json(['sucesso' => false, 'erro' => 'Vistoria não encontrada ou sem permissão.'], 404);
-    $st = $pdo->prepare("SELECT r.id_pergunta, r.id_pergunta_pai, r.pergunta_texto, r.resposta, r.resposta_esperada, r.conforme,
+    $st = $pdo->prepare("SELECT r.id_resposta, r.id_pergunta, r.id_pergunta_pai, r.pergunta_texto, r.resposta, r.foto_resposta, r.resposta_esperada, r.conforme,
                                 CASE WHEN r.id_pergunta_pai IS NULL THEN p.categoria ELSE NULL END AS categoria
                          FROM Checklist_Respostas r
                          LEFT JOIN Checklist_Perguntas p ON p.id_pergunta = r.id_pergunta
                          WHERE r.id_execucao = :id ORDER BY r.id_resposta");
     $st->execute([':id' => $id]);
-    $v['respostas'] = $st->fetchAll();
+    $v['respostas'] = array_map(function ($r) use ($id) {
+        $r['foto_resposta_url'] = !empty($r['foto_resposta']) ? "backend/api.php?acao=foto_resposta&id=$id&resp={$r['id_resposta']}" : null;
+        unset($r['foto_resposta']);
+        return $r;
+    }, $st->fetchAll());
     $v['foto_url'] = $v['foto_evidencia'] ? "backend/api.php?acao=foto_vistoria&id=$id" : null;
     unset($v['foto_evidencia']);
     $v['situacao'] = axion_situacao($v);
@@ -1181,6 +1271,24 @@ if ($acao === 'foto_vistoria') {
     $eu = axion_exigir_perfil();
     $v = axion_carregar_vistoria($pdo, $eu, (int)($_GET['id'] ?? 0));
     $arq = $v && $v['foto_evidencia'] ? axion_caminho_foto(__DIR__ . '/../uploads/vistorias', $v['foto_evidencia']) : null;
+    if (!$arq) { http_response_code(404); exit; }
+    $tipos = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'];
+    header('Content-Type: ' . ($tipos[strtolower(pathinfo($arq, PATHINFO_EXTENSION))] ?? 'application/octet-stream'));
+    header('Content-Length: ' . filesize($arq));
+    readfile($arq);
+    exit;
+}
+
+if ($acao === 'foto_resposta') {
+    $eu = axion_exigir_perfil();
+    $idExec = (int)($_GET['id'] ?? 0);
+    $idResp = (int)($_GET['resp'] ?? 0);
+    $v = axion_carregar_vistoria($pdo, $eu, $idExec);
+    if (!$v) { http_response_code(404); exit; }
+    $stF = $pdo->prepare("SELECT foto_resposta FROM Checklist_Respostas WHERE id_execucao = :e AND id_resposta = :r");
+    $stF->execute([':e' => $idExec, ':r' => $idResp]);
+    $nomeFoto = $stF->fetchColumn();
+    $arq = $nomeFoto ? axion_caminho_foto(__DIR__ . '/../uploads/vistorias', $nomeFoto) : null;
     if (!$arq) { http_response_code(404); exit; }
     $tipos = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'];
     header('Content-Type: ' . ($tipos[strtolower(pathinfo($arq, PATHINFO_EXTENSION))] ?? 'application/octet-stream'));

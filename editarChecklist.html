@@ -81,12 +81,75 @@
     <script src="frontend/js/axion.js"></script>
     <script>
         let contadorPerguntas = 0;
+        let contadoresSubperguntas = {};
 
         const CATEGORIAS_NOMES = { eletrico: 'Elétrico', mecanico: 'Mecânico', estetico: 'Estético', seguranca: 'Segurança', pre_viagem: 'Pré-Viagem', locacao: 'Locação', outros: 'Outros' };
         const formatarCategorias = (str, fallback) => {
             const lista = (str || fallback || '').split(',').map(s => s.trim()).filter(Boolean);
             return lista.length ? lista.map(c => CATEGORIAS_NOMES[c] || c).join(', ') : 'Multicategoria';
         };
+
+        function renderizarBlocoSubpergunta(idPai, subId, sub = {}) {
+            const cond = sub.condicao_pai || 'sim';
+            const texto = sub.texto || '';
+            const tipo = sub.tipo || 'texto_foto';
+            const obrig = (sub.obrigatorio === undefined || Number(sub.obrigatorio) === 1) ? 'checked' : '';
+            const comFoto = (sub.permite_foto === undefined || Number(sub.permite_foto) === 1 || tipo === 'texto_foto' || tipo === 'foto') ? 'checked' : '';
+
+            return `
+                <div class="card p-3 mb-2 bg-light border subpergunta-item" id="subpergunta_${idPai}_${subId}">
+                    <input type="hidden" name="perguntas[${idPai}][subperguntas][${subId}][id_pergunta]" value="${sub.id_pergunta || ''}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-info text-dark">Subpergunta ${idPai}.${subId}</span>
+                        <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none p-0" onclick="document.getElementById('subpergunta_${idPai}_${subId}').remove()">Remover Subpergunta</button>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-2">
+                            <label class="form-label small fw-bold text-primary">Exibir se Pergunta ${idPai} for:</label>
+                            <select name="perguntas[${idPai}][subperguntas][${subId}][condicao]" class="form-select form-select-sm">
+                                <option value="sim" ${cond === 'sim' ? 'selected' : ''}>Sim</option>
+                                <option value="nao" ${cond === 'nao' ? 'selected' : ''}>Não</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8 mb-2">
+                            <label class="form-label small fw-bold">Texto da Subpergunta ${idPai}.${subId}</label>
+                            <input type="text" name="perguntas[${idPai}][subperguntas][${subId}][texto]" class="form-control form-control-sm" value="${axionEsc(texto)}" placeholder="Ex: Qual o local e tamanho da avaria?" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-5 mb-2">
+                            <label class="form-label small fw-semibold">Tipo de Resposta</label>
+                            <select name="perguntas[${idPai}][subperguntas][${subId}][tipo]" class="form-select form-select-sm" required>
+                                <option value="texto_foto" ${(tipo === 'texto_foto' || (tipo === 'texto' && comFoto)) ? 'selected' : ''}>Texto Curto + Foto da Avaria</option>
+                                <option value="texto" ${(tipo === 'texto' && !comFoto) ? 'selected' : ''}>Apenas Texto Curto (Observação)</option>
+                                <option value="foto" ${tipo === 'foto' ? 'selected' : ''}>Apenas Foto da Avaria</option>
+                                <option value="sim_nao" ${tipo === 'sim_nao' ? 'selected' : ''}>Sim / Não</option>
+                                <option value="numero" ${tipo === 'numero' ? 'selected' : ''}>Número</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-2 d-flex align-items-end">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" name="perguntas[${idPai}][subperguntas][${subId}][permite_foto]" value="1" id="sub_foto_${idPai}_${subId}" ${comFoto}>
+                                <label class="form-check-label small fw-semibold text-primary" for="sub_foto_${idPai}_${subId}"><i class="bi bi-camera-fill me-1"></i>Incluir campo de foto</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-2 d-flex align-items-end">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" name="perguntas[${idPai}][subperguntas][${subId}][obrigatorio]" value="1" id="sub_req_${idPai}_${subId}" ${obrig}>
+                                <label class="form-check-label small" for="sub_req_${idPai}_${subId}">Obrigatória se visível</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function adicionarSubpergunta(idPai, sub = {}) {
+            contadoresSubperguntas[idPai] = (contadoresSubperguntas[idPai] || 0) + 1;
+            const subId = contadoresSubperguntas[idPai];
+            const contSub = document.getElementById(`subperguntas_container_${idPai}`);
+            if (contSub) contSub.insertAdjacentHTML('beforeend', renderizarBlocoSubpergunta(idPai, subId, sub));
+        }
 
         function renderizarBlocoPergunta(idx, p = {}) {
             const texto = p.texto || '';
@@ -96,6 +159,7 @@
             const esperada = p.resposta_esperada || 'sim';
             const orientacao = p.orientacao || '';
             const ocultaConf = (tipo !== 'sim_nao') ? 'd-none' : '';
+            contadoresSubperguntas[idx] = 0;
 
             return `
                 <div class="card p-3 mb-3 bg-white border pergunta-item" id="pergunta_${idx}">
@@ -107,7 +171,6 @@
                         <label class="form-label fw-semibold">Texto da Pergunta</label>
                         <input type="hidden" name="perguntas[${idx}][id_pergunta]" value="${p.id_pergunta || ''}">
                         <input type="text" name="perguntas[${idx}][texto]" class="form-control" value="${axionEsc(texto)}" required>
-                        ${p.qtd_sub ? `<div class="form-text">Esta pergunta tem ${p.qtd_sub} subpergunta(s) condicional(is), que são mantidas (sem categoria própria).</div>` : ''}
                     </div>
                     <div class="row mb-2">
                         <div class="col-md-4 mb-2">
@@ -136,7 +199,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="row p-2 mx-0 bg-light border rounded ${ocultaConf}" id="box_conformidade_${idx}">
+                    <div class="row p-2 mx-0 mb-3 bg-light border rounded ${ocultaConf}" id="box_conformidade_${idx}">
                         <div class="col-md-4 mb-2">
                             <label class="form-label small fw-bold text-success">Resposta Esperada</label>
                             <select name="perguntas[${idx}][resposta_esperada]" class="form-select form-select-sm">
@@ -148,6 +211,12 @@
                             <label class="form-label small fw-bold text-warning-emphasis">Orientação quando estiver fora do padrão</label>
                             <input type="text" name="perguntas[${idx}][orientacao]" class="form-control form-control-sm" value="${axionEsc(orientacao)}">
                         </div>
+                    </div>
+                    <div id="subperguntas_container_${idx}" class="ms-4 ps-3 border-start border-3 border-primary mb-2"></div>
+                    <div class="text-end">
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="adicionarSubpergunta(${idx})">
+                            + Adicionar Subpergunta (Condicional)
+                        </button>
                     </div>
                 </div>
             `;
@@ -212,14 +281,16 @@
             const cont = document.getElementById('containerPerguntas');
             cont.innerHTML = '';
             contadorPerguntas = 0;
-            // Só as perguntas principais são editadas aqui; as subperguntas condicionais são preservadas
+            contadoresSubperguntas = {};
             const todas = c.perguntas || [];
             const principais = todas.filter(p => p.id_pergunta_pai === null)
-                .map(p => ({ ...p, qtd_sub: todas.filter(sp => Number(sp.id_pergunta_pai) === Number(p.id_pergunta)).length }));
+                .map(p => ({ ...p, subs: todas.filter(sp => Number(sp.id_pergunta_pai) === Number(p.id_pergunta)) }));
             const lista = principais.length > 0 ? principais : [{}];
             lista.forEach(p => {
                 contadorPerguntas++;
-                cont.insertAdjacentHTML('beforeend', renderizarBlocoPergunta(contadorPerguntas, p));
+                const idxAtual = contadorPerguntas;
+                cont.insertAdjacentHTML('beforeend', renderizarBlocoPergunta(idxAtual, p));
+                (p.subs || []).forEach(sub => adicionarSubpergunta(idxAtual, sub));
             });
         }
 

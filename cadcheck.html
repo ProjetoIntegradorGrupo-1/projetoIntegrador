@@ -32,7 +32,7 @@
             <h1 class="h4 fw-bold mb-1"><i class="bi bi-clipboard2-check-fill text-warning me-2"></i>Nova vistoria</h1>
             <p class="text-muted small mb-4">Escolha o veículo para exibir os checklists elaborados para ele e responda às perguntas.</p>
 
-            <form action="backend/api.php?acao=registrar_vistoria" method="post" id="formVistoria">
+            <form action="backend/api.php?acao=registrar_vistoria" method="post" enctype="multipart/form-data" id="formVistoria">
                 <div class="axion-section-title"><i class="bi bi-car-front"></i> Veículo e responsáveis</div>
                 <div class="row">
                     <div class="col-md-5 mb-3">
@@ -362,6 +362,14 @@
                 const badgeCat = (!ehSub && p.categoria)
                     ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">${axionEsc(NOMES_CAT[p.categoria] || p.categoria)}</span>`
                     : '';
+                const aceitaFoto = Number(p.permite_foto) === 1 || p.tipo === 'texto_foto' || p.tipo === 'foto';
+                const blocoFotoSub = aceitaFoto ? `
+                    <div class="mt-2 p-2 bg-light border rounded">
+                        <label class="form-label small fw-semibold text-primary mb-1" for="foto_resp_${p.id_pergunta}">
+                            <i class="bi bi-camera-fill me-1"></i>Anexar Foto da Avaria / Evidência (JPG, PNG ou WEBP)
+                        </label>
+                        <input type="file" name="fotos_respostas[${p.id_pergunta}]" id="foto_resp_${p.id_pergunta}" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" ${p.tipo === 'foto' ? req : ''}>
+                    </div>` : '';
                 const campo = p.tipo === 'sim_nao' ? `
                     <div class="axion-choice-group mt-2" role="group" aria-label="Opções de resposta">
                         <input class="btn-check" type="radio" name="${nome}" id="r${p.id_pergunta}s" value="sim" ${req} data-pergunta="${p.id_pergunta}">
@@ -373,7 +381,8 @@
                             <i class="bi bi-x-circle-fill me-1"></i>Não
                         </label>
                     </div>`
-                    : `<input type="${p.tipo === 'numero' ? 'number' : 'text'}" name="${nome}" class="form-control mt-2" maxlength="255" placeholder="Informe a resposta..." ${req}>`;
+                    : p.tipo === 'foto' ? blocoFotoSub
+                    : `<input type="${p.tipo === 'numero' ? 'number' : 'text'}" name="${nome}" class="form-control mt-2" maxlength="255" placeholder="Informe a resposta..." ${req}>${blocoFotoSub}`;
                 return `<div class="p-3 mb-2 ${ehSub ? 'ms-4 border-start border-3 border-warning bg-white' : 'bg-light'} border rounded pergunta"
                             data-id="${p.id_pergunta}" data-pai="${p.id_pergunta_pai ?? ''}" data-condicao="${axionEsc(p.condicao_pai ?? '')}">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
