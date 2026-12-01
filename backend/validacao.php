@@ -6,18 +6,18 @@
  * O navegador também valida, mas a regra que vale é esta (o formulário pode ser burlado).
  */
 
-const AXION_ANO_MIN = 1950;
+const AXION_ANO_MIN = 1980;
 const AXION_KM_MAX = 3000000;           // nenhum veículo chega a 3 milhões de km
 const AXION_KM_SALTO_MAX = 100000;      // entre duas vistorias, mais que isso é erro de digitação
 const AXION_CATEGORIAS_CNH = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 const AXION_UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
                    'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
-const AXION_TIPOS_PERGUNTA = ['sim_nao', 'texto', 'numero'];
+const AXION_TIPOS_PERGUNTA = ['sim_nao', 'texto', 'numero', 'foto', 'texto_foto'];
 const AXION_CATEGORIAS_CHECKLIST = ['eletrico', 'mecanico', 'estetico', 'seguranca', 'pre_viagem', 'locacao', 'outros'];
 
-/** Ano de fabricação máximo: o ano que vem (carro "modelo do ano seguinte" já é vendido no fim do ano). */
+/** Ano de fabricação máximo: o ano atual (veículo ainda não fabricado não pode ser cadastrado). */
 function axion_ano_max(): int {
-    return (int)date('Y') + 1;
+    return (int)date('Y');
 }
 
 /** Data no formato AAAA-MM-DD e que existe no calendário (31/02 não passa). */
