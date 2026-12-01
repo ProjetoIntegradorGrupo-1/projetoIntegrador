@@ -103,6 +103,7 @@
                     <div class="text-center mt-3 small">
                         Quer alugar um veículo? <a href="cadastroCliente.html" class="fw-semibold text-decoration-none">Crie sua conta de cliente</a>
                     </div>
+                    <div class="text-center mt-2 small text-muted" id="versao-sistema"></div>
 
                     <!-- Botões de preenchimento rápido também visíveis no mobile -->
                     <div class="mt-4 pt-3 border-top text-center d-lg-none">
@@ -122,6 +123,10 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        // Versão instalada (para conferir se este computador está com a versão mais nova do GitHub)
+        fetch('backend/versao.php').then(r => r.json()).then(v => {
+            document.getElementById('versao-sistema').textContent = 'Axion v' + v.versao;
+        }).catch(() => {});
         function preencherDemo(email) {
             document.getElementById('user').value = email;
             document.getElementById('senha').value = 'mudar123';

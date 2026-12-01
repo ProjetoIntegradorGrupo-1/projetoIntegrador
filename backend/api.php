@@ -7,6 +7,8 @@
 require_once __DIR__ . '/../conexao.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/fotos.php';
+require_once __DIR__ . '/validacao.php';
+require_once __DIR__ . '/versao.php';
 
 $acao = $_REQUEST['acao'] ?? '';
 $ehPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
@@ -14,7 +16,6 @@ $ehPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 const AXION_STATUS_VEICULO = ['ativo', 'em_rota', 'manutencao', 'locado'];
 // Perfis que trabalham na operação (o cliente só aluga veículos e não vê dados administrativos)
 const AXION_PERFIS_INTERNOS = ['admin', 'supervisor', 'motorista'];
-const AXION_CATEGORIAS_CHECKLIST = ['eletrico', 'mecanico', 'estetico', 'seguranca', 'pre_viagem', 'locacao', 'outros'];
 
 /** Termo de busca só com dígitos (para achar CPF/CNH digitados com ou sem máscara). */
 function axion_digitos(string $s): string {
@@ -94,7 +95,7 @@ if ($acao === 'contexto') {
     $ehGestorCtx = in_array($u['perfil'], ['admin', 'supervisor'], true);
     $extra['locacoes_pendentes'] = $ehGestorCtx ? (int)$pdo->query("SELECT COUNT(*) FROM Locacoes WHERE status = 'pendente'")->fetchColumn() : 0;
     $extra['clientes_pendentes'] = $ehGestorCtx ? (int)$pdo->query("SELECT COUNT(*) FROM Usuarios WHERE perfil = 'cliente' AND status = 'pendente'")->fetchColumn() : 0;
-    axion_json(['sucesso' => true, 'usuario' => $u, 'csrf' => axion_csrf_token()] + $extra);
+    axion_json(['sucesso' => true, 'usuario' => $u, 'csrf' => axion_csrf_token(), 'versao' => AXION_VERSAO] + $extra);
 }
 
 // 1. BUSCA GERAL / FILTRADA (JSON)
@@ -503,6 +504,15 @@ if ($acao === 'salvar_edicao_usuario' && $ehPost) {
     if (!axion_validar_cpf($cpf)) $erro = 'cpf_invalido';
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $erro = 'email_invalido';
     if ($nomeCompleto === '') $erro = 'nome_obrigatorio';
+    // Regras de datas, CNH, CEP, UF e telefone (mensagem explicando o problema)
+    $msgValidacao = axion_validar_pessoa([
+        'nome' => $nomeCompleto, 'email' => $email, 'cpf' => $cpf, 'perfil' => $perfil, 'nascimento' => $dtNasc,
+        'cnh' => $cnh, 'categoria_cnh' => $catCnh, 'validade_cnh' => $valCnh, 'cep' => $cep, 'estado' => $estado, 'telefone' => $telefone,
+    ], false, $alvo['validade_cnh'] ?? null);
+    if (!$erro && $msgValidacao) {
+        header("Location: ../editarUsuario.html?id=$id&erro=validacao&msg=" . rawurlencode($msgValidacao));
+        exit;
+    }
 
     $supValido = null;
     $temSupervisor = in_array($perfil, ['motorista', 'cliente'], true);
@@ -608,12 +618,12 @@ if ($acao === 'salvar_edicao_veiculo' && $ehPost) {
     $marca       = trim($_POST['marca'] ?? '');
     $modelo      = trim($_POST['modelo'] ?? '');
     $marcaModelo = trim("$marca $modelo");
-    $ano         = (int)($_POST['ano'] ?? date('Y'));
+    $ano         = (int)($_POST['ano'] ?? 0);
     $placa       = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $_POST['placa'] ?? ''));
     $cor         = trim($_POST['cor'] ?? '');
     $km          = max(0, (int)($_POST['kmrodado'] ?? 0));
     $renavam     = preg_replace('/\D/', '', $_POST['renavam'] ?? '');
-    $chassi      = strtoupper(trim($_POST['chassi'] ?? ''));
+    $chassi      = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $_POST['chassi'] ?? ''));
     $status      = trim($_POST['status'] ?? 'ativo');
     if (!in_array($status, AXION_STATUS_VEICULO, true)) $status = 'ativo';
     $finalidade  = ($_POST['finalidade'] ?? '') === 'locacao' ? 'locacao' : 'frota';
@@ -626,6 +636,16 @@ if ($acao === 'salvar_edicao_veiculo' && $ehPost) {
     $stLoc->execute([':id' => $id]);
     if ((int)$stLoc->fetchColumn() > 0) $status = 'locado';
     elseif ($status === 'locado') $status = 'ativo';
+
+    // Hodômetro não volta: o km não pode ficar abaixo do maior km já registrado nas vistorias deste carro
+    $stKm = $pdo->prepare("SELECT COALESCE(MAX(km_rodado), 0) FROM Checklist_Execucoes WHERE id_veiculo = :id");
+    $stKm->execute([':id' => $id]);
+    $msgValidacao = axion_validar_veiculo([
+        'placa' => $placa, 'marca' => $marca, 'modelo' => $modelo, 'ano' => $ano, 'cor' => $cor,
+        'km' => (int)($_POST['kmrodado'] ?? 0), 'renavam' => $renavam, 'chassi' => $chassi,
+    ], (int)$stKm->fetchColumn());
+    if (!$msgValidacao && $finalidade === 'locacao' && $status === 'em_rota') $msgValidacao = 'Veículo de locação não fica "em rota": quando o cliente está com ele, a situação é "locado".';
+    if ($msgValidacao) { header("Location: ../editarVeiculo.html?id=$id&erro=validacao&msg=" . rawurlencode($msgValidacao)); exit; }
 
     $dup = $pdo->prepare("SELECT COUNT(*) FROM Veiculos WHERE id_veiculo <> :id AND (placa = :placa OR (:ren <> '' AND renavam = :ren2) OR (:ch <> '' AND chassi = :ch2))");
     $dup->execute([':id' => $id, ':placa' => $placa, ':ren' => $renavam, ':ren2' => $renavam, ':ch' => $chassi, ':ch2' => $chassi]);
@@ -696,10 +716,13 @@ if ($acao === 'salvar_edicao_checklist' && $ehPost) {
     if ($id > 0 && !axion_pode_gerir_checklist($pdo, $eu, $id)) { header("Location: ../editarChecklist.html?id=$id&erro=checklist_de_outro"); exit; }
     $titulo    = trim($_POST['titulo'] ?? '');
     $categoria = trim($_POST['categoria'] ?? 'outros');
-    if (!in_array($categoria, AXION_CATEGORIAS_CHECKLIST, true)) $categoria = 'outros';
     $descricao = trim($_POST['descricao'] ?? '');
 
-    if ($id <= 0 || $titulo === '') { header("Location: ../editarChecklist.html?erro=checklist_nao_selecionado"); exit; }
+    if ($id <= 0) { header("Location: ../editarChecklist.html?erro=checklist_nao_selecionado"); exit; }
+    // Sem perguntas no formulário, as perguntas atuais continuam valendo
+    $perguntasPost = (!empty($_POST['perguntas']) && is_array($_POST['perguntas'])) ? $_POST['perguntas'] : [['texto' => 'atual', 'tipo' => 'sim_nao']];
+    $msgValidacao = axion_validar_checklist($titulo, $categoria, $perguntasPost);
+    if ($msgValidacao) { header("Location: ../editarChecklist.html?id=$id&erro=validacao&msg=" . rawurlencode($msgValidacao)); exit; }
     $pdo->beginTransaction();
     // Salvar um modelo arquivado volta a deixá-lo disponível.
     // Alteração feita pelo supervisor volta para a aprovação do admin; a do admin já sai aprovada.
@@ -861,6 +884,7 @@ if ($acao === 'registrar_vistoria' && $ehPost) {
         $kmBase = (int)$stK->fetchColumn();
     }
     if ($km < $kmBase) $voltar('km_menor_que_atual');
+    if ($km > AXION_KM_MAX || $km - $kmBase > AXION_KM_SALTO_MAX) $voltar('km_muito_alto');
 
     // Motorista: se quem está logado é motorista (ou cliente na locação), é ele mesmo (não dá para escolher outro).
     // Na locação feita pelo supervisor, é o cliente da locação. Na correção, continuam as mesmas pessoas.
@@ -915,6 +939,9 @@ if ($acao === 'registrar_vistoria' && $ehPost) {
             if ($respPai !== strtolower((string)$p['condicao_pai'])) continue;
         }
         if ($resp === '' && (int)$p['obrigatorio'] === 1) $voltar('resposta_obrigatoria');
+        // Resposta tem que ser do tipo da pergunta: Sim/Não, ou um número que não seja negativo
+        if ($resp !== '' && $p['tipo'] === 'sim_nao' && !in_array(strtolower($resp), ['sim', 'nao'], true)) $voltar('resposta_invalida');
+        if ($resp !== '' && $p['tipo'] === 'numero' && (!is_numeric(str_replace(',', '.', $resp)) || (float)str_replace(',', '.', $resp) < 0)) $voltar('resposta_invalida');
         $conforme = null;
         if ($p['tipo'] === 'sim_nao' && $p['resposta_esperada'] && $resp !== '') {
             $conforme = (strtolower($resp) === strtolower($p['resposta_esperada'])) ? 1 : 0;
@@ -1383,11 +1410,22 @@ if ($acao === 'solicitar_locacao' && $ehPost) {
     elseif ($devolucao < $retirada) $erro = 'A devolução precisa ser no mesmo dia ou depois da retirada.';
     elseif (axion_dias_para($devolucao) - axion_dias_para($retirada) + 1 > 90) $erro = 'Cada locação pode ter no máximo 90 dias.';
     if (!$erro) {
-        $stC = $pdo->prepare("SELECT cnh, validade_cnh FROM Usuarios WHERE id_usuario = :me");
+        $stC = $pdo->prepare("SELECT cnh, validade_cnh, categoria_cnh FROM Usuarios WHERE id_usuario = :me");
         $stC->execute([':me' => $eu['id']]);
         $cnh = $stC->fetch();
         if (empty($cnh['cnh']) || empty($cnh['validade_cnh'])) $erro = 'Sua CNH não está cadastrada. Peça para a empresa atualizar o seu cadastro.';
         elseif ($cnh['validade_cnh'] < $devolucao) $erro = 'Sua CNH vence antes da data de devolução (' . date('d/m/Y', strtotime($cnh['validade_cnh'])) . ').';
+        elseif (!axion_cnh_dirige_carro($cnh['categoria_cnh'])) $erro = 'Sua CNH é só de moto (categoria A). Para alugar carro, a CNH precisa incluir a categoria B.';
+    }
+    if (!$erro) {
+        // Uma pessoa dirige um carro por vez: não pode ter outra locação nas mesmas datas
+        $stSob = $pdo->prepare("SELECT data_retirada, data_devolucao FROM Locacoes
+                                WHERE id_cliente = :me AND status IN ('pendente', 'ativa') AND data_retirada <= :dev AND data_devolucao >= :ret LIMIT 1");
+        $stSob->execute([':me' => $eu['id'], ':dev' => $devolucao, ':ret' => $retirada]);
+        if ($sob = $stSob->fetch()) {
+            $erro = 'Você já tem uma locação de ' . date('d/m/Y', strtotime($sob['data_retirada'])) . ' a ' . date('d/m/Y', strtotime($sob['data_devolucao']))
+                  . ' que cai nessas datas. Escolha outro período ou cancele o outro pedido.';
+        }
     }
     if ($erro) axion_json(['sucesso' => false, 'erro' => $erro], 422);
     $pdo->beginTransaction();
@@ -1493,6 +1531,13 @@ if (in_array($acao, ['aprovar_locacao', 'recusar_locacao', 'registrar_devolucao'
         if ($l['status'] !== 'pendente') $falhar('Este pedido já foi respondido.');
         if ($l['data_devolucao'] < date('Y-m-d')) $falhar('O período pedido já passou. Recuse o pedido para o cliente pedir de novo.');
         if ($l['veiculo_status'] !== 'ativo') $falhar('O veículo não está disponível agora (em rota, manutenção ou já locado).');
+        // A CNH do cliente precisa valer até a devolução e permitir dirigir carro
+        $stCnh = $pdo->prepare("SELECT validade_cnh, categoria_cnh, status FROM Usuarios WHERE id_usuario = :c");
+        $stCnh->execute([':c' => $l['id_cliente']]);
+        $cli = $stCnh->fetch();
+        if (!$cli || $cli['status'] !== 'ativo') $falhar('A conta deste cliente não está ativa.');
+        if (empty($cli['validade_cnh']) || $cli['validade_cnh'] < $l['data_devolucao']) $falhar('A CNH do cliente vence antes da data de devolução. Recuse o pedido ou peça para ele atualizar a CNH.');
+        if (!axion_cnh_dirige_carro($cli['categoria_cnh'])) $falhar('A CNH do cliente não permite dirigir carro (precisa da categoria B).');
         $stSup = $pdo->prepare("SELECT s.id_usuario FROM Usuarios c JOIN Usuarios s ON s.id_usuario = c.id_supervisor AND s.perfil = 'supervisor' AND s.status = 'ativo' WHERE c.id_usuario = :c");
         $stSup->execute([':c' => $l['id_cliente']]);
         if (!$stSup->fetchColumn()) $falhar('Este cliente não tem supervisor responsável. Edite o cadastro do cliente e escolha um: ele assina as vistorias de retirada e devolução.');

@@ -4,6 +4,7 @@
 // (Admin, Supervisor, Motorista e Cliente), com indicadores e gráficos.
 require_once __DIR__ . '/conexao.php';
 require_once __DIR__ . '/backend/auth.php';
+require_once __DIR__ . '/backend/versao.php';
 
 // O nível de acesso vem do banco a cada página (não existe "simular/trocar perfil")
 $eu             = axion_exigir_perfil();
@@ -189,6 +190,7 @@ $mapaErros = [
                     <?php endif; ?>
                 </a>
                 <?php endforeach; ?>
+                <div class="menu-versao small text-muted text-center mt-3" title="Versão instalada do sistema">Axion v<?php echo AXION_VERSAO; ?></div>
             </div>
         </aside>
 
@@ -1036,7 +1038,7 @@ $mapaErros = [
 
             // Equipe do supervisor
             if (d.equipe) {
-                const hoje = new Date().toISOString().slice(0, 10);
+                const hoje = hojeISO();
                 document.getElementById('tbody-equipe').innerHTML = d.equipe.length ? d.equipe.map(m => {
                     const vencida = m.validade_cnh && m.validade_cnh < hoje;
                     return `<tr>
@@ -1302,7 +1304,7 @@ $mapaErros = [
             document.getElementById('locacao-veiculo').innerHTML = `${fotoVeiculo(v.foto_url, 96, 66)}<div><div class="fw-semibold">${esc(v.marca_modelo)}</div><div class="small text-muted">${esc(v.ano)} · ${esc(v.cor || '-')}</div></div>`;
             const hoje = hojeISO();
             const ret = document.getElementById('locacao-retirada');
-            ret.min = hoje; ret.value = hoje;
+            ret.min = hoje; ret.max = somarDias(hoje, 180); ret.value = hoje;
             document.getElementById('locacao-devolucao').value = somarDias(hoje, 2);
             document.getElementById('locacao-obs').value = '';
             document.getElementById('locacao-erro').classList.add('d-none');

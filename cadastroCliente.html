@@ -46,7 +46,7 @@
                         <label for="categoria_cnh" class="form-label fw-semibold">Categoria</label>
                         <select id="categoria_cnh" name="categoria_cnh" class="form-select" required>
                             <option value="">Escolha...</option>
-                            <option>B</option><option>AB</option><option>C</option><option>D</option><option>E</option><option>A</option>
+                            <option>B</option><option>AB</option><option>C</option><option>D</option><option>E</option><option>AC</option><option>AD</option><option>AE</option>
                         </select>
                     </div>
                     <div class="col-md-4"><label for="validade_cnh" class="form-label fw-semibold">Validade</label><input type="date" id="validade_cnh" name="validade_cnh" class="form-control" required></div>
@@ -105,7 +105,13 @@
                 $('numero').focus();
             } catch (e) { /* sem internet: preenche à mão */ }
         });
-        $('validade_cnh').min = new Date().toISOString().slice(0, 10);
+        // Datas no fuso do Brasil (toISOString usaria o horário de Londres e erraria o dia depois das 21h)
+        const isoLocal = (d) => { d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+        const hoje = new Date();
+        $('validade_cnh').min = isoLocal(new Date());
+        $('validade_cnh').max = isoLocal(new Date(hoje.getFullYear() + 11, hoje.getMonth(), hoje.getDate()));
+        $('dtNascimento').max = isoLocal(new Date(hoje.getFullYear() - 18, hoje.getMonth(), hoje.getDate()));
+        $('dtNascimento').min = isoLocal(new Date(hoje.getFullYear() - 110, hoje.getMonth(), hoje.getDate()));
 
         $('form-cadastro').addEventListener('submit', async (ev) => {
             ev.preventDefault();

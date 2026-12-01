@@ -4,6 +4,7 @@
 // o admin ou um supervisor confere os dados, escolhe o supervisor responsável e libera o acesso.
 require_once __DIR__ . '/conexao.php';
 require_once __DIR__ . '/backend/auth.php';
+require_once __DIR__ . '/backend/validacao.php';
 
 header('Content-Type: application/json; charset=utf-8');
 $responder = function (bool $ok, string $msg, int $codigo = 200) {
@@ -46,6 +47,13 @@ if (strlen($cnh) !== 11) $responder(false, 'O número da CNH tem 11 dígitos.', 
 if (!in_array($categoriaCnh, ['A', 'B', 'AB', 'C', 'D', 'E', 'AC', 'AD', 'AE'], true)) $responder(false, 'Escolha a categoria da CNH.', 422);
 if (!$dataOk($validadeCnh)) $responder(false, 'Informe a validade da CNH.', 422);
 if ($validadeCnh < date('Y-m-d')) $responder(false, 'Sua CNH está vencida. Com a CNH vencida não é possível alugar.', 422);
+if (!axion_cnh_dirige_carro($categoriaCnh)) $responder(false, 'Para alugar carro, a CNH precisa incluir a categoria B (a categoria A é só para moto).', 422);
+// Demais regras (data de nascimento real, validade da CNH, CEP, UF e telefone)
+$msgValidacao = axion_validar_pessoa([
+    'nome' => $nome, 'email' => $email, 'cpf' => $cpf, 'perfil' => 'cliente', 'nascimento' => $dtNasc,
+    'cnh' => $cnh, 'categoria_cnh' => $categoriaCnh, 'validade_cnh' => $validadeCnh, 'cep' => $cep, 'estado' => $estado, 'telefone' => $telefone,
+], true);
+if ($msgValidacao) $responder(false, $msgValidacao, 422);
 if (mb_strlen($senha) < 6) $responder(false, 'A senha precisa ter pelo menos 6 caracteres.', 422);
 if ($senha !== $confirmar) $responder(false, 'A confirmação da senha não confere.', 422);
 

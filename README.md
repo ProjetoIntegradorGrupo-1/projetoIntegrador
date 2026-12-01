@@ -538,3 +538,13 @@ Entre os materiais estão:
 Contas de teste (senha `mudar123`): `admin@axion.com`, `supervisor@axion.com`, `motorista@axion.com` e `cliente@axion.com`. Novos clientes também podem criar a própria conta pela tela de login; o gestor aprova.
 
 Se o MySQL do seu XAMPP usar outra porta (ex.: 3307), crie um arquivo `config.local.php` na raiz com `<?php $porta = 3307;`. Esse arquivo não vai para o GitHub.
+
+### Versão instalada
+
+A versão do sistema aparece embaixo da tela de login e no fim do menu (ex.: **Axion v1.2.0**). O número fica em `backend/versao.php`. Se a versão no seu computador for menor que a do GitHub, baixe a versão nova (`git pull`).
+
+| Versão | O que mudou |
+|---|---|
+| 1.2.0 | Validações de dados: ano de fabricação, datas, CNH, km, placa, Renavam, chassi, checklists e locações |
+| 1.1.0 | Locação de veículos para clientes e vistorias de retirada e devolução |
+| 1.0.0 | Revisão geral: assinaturas, aprovação de checklists, fotos, CNH e identidade visual |

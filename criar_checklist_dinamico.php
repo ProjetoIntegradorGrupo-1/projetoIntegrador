@@ -2,6 +2,7 @@
 // criar_checklist_dinamico.php
 require_once __DIR__ . '/conexao.php';
 require_once __DIR__ . '/backend/auth.php';
+require_once __DIR__ . '/backend/validacao.php';
 $eu = axion_exigir_perfil(['admin', 'supervisor']);
 // Checklist criado pelo supervisor vai para o admin aprovar antes de poder ser usado
 $statusAprovacao = $eu['perfil'] === 'admin' ? 'aprovado' : 'pendente';
@@ -12,6 +13,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $titulo     = trim($_POST['titulo'] ?? '');
     $categoria  = trim($_POST['categoria'] ?? 'outros');
     $descricao  = trim($_POST['descricao'] ?? "Checklist operacional da categoria $categoria");
+    $msgValidacao = axion_validar_checklist($titulo, $categoria, is_array($_POST['perguntas'] ?? null) ? $_POST['perguntas'] : []);
+    if ($msgValidacao) {
+        echo "<script>alert(" . json_encode($msgValidacao) . "); window.history.back();</script>";
+        exit;
+    }
 
     try {
         $pdo->beginTransaction();
