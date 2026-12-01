@@ -381,11 +381,34 @@ const AxionUtils = {
                 });
             }
         });
+    },
+
+    /** Data de hoje (ou deslocada em anos) no fuso do computador, no formato AAAA-MM-DD. */
+    dataISO(anos = 0) {
+        const d = new Date();
+        d.setFullYear(d.getFullYear() + anos);
+        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+        return d.toISOString().slice(0, 10);
+    },
+
+    /**
+     * Limites dos campos iguais aos do servidor (backend/validacao.php), para o erro aparecer antes de enviar:
+     * maiores de 18 anos, CNH dentro da validade e km possível.
+     */
+    aplicarLimites() {
+        document.querySelectorAll('input[name="dtNascimento"]').forEach((i) => { i.max = this.dataISO(-18); i.min = this.dataISO(-110); });
+        document.querySelectorAll('input[name="validade-cnh"]').forEach((i) => {
+            i.max = this.dataISO(11);
+            // Na edição a CNH antiga pode estar vencida; o servidor só barra se a validade for alterada
+            if (i.dataset.permiteVencida === undefined) i.min = this.dataISO();
+        });
+        document.querySelectorAll('input[name="kmrodado"]').forEach((i) => { i.max = 3000000; });
     }
 };
 
 document.addEventListener('DOMContentLoaded', () => {
     AxionUtils.inicializarMascarasEValidacoes();
+    AxionUtils.aplicarLimites();
 });
 
 /** Escapa texto vindo do banco antes de montar HTML (evita que um nome com <script> rode na página). */
@@ -484,8 +507,14 @@ document.addEventListener('DOMContentLoaded', () => {
         vistoria_invalida: 'Esta vistoria não pode mais ser alterada.',
         foto_invalida: 'Os dados foram salvos, mas a foto não foi aceita. Use uma imagem JPG, PNG ou WEBP.',
         checklist_de_outro: 'Este modelo foi criado por outro supervisor. Só quem criou (ou o administrador) pode alterar.',
-        checklist_nao_aprovado: 'Este modelo ainda não foi aprovado pelo administrador.'
+        checklist_nao_aprovado: 'Este modelo ainda não foi aprovado pelo administrador.',
+        km_muito_alto: 'Quilometragem alta demais para este veículo (mais de 100.000 km desde o último registro). Confira o número digitado.',
+        resposta_invalida: 'Uma das respostas não é válida para a pergunta (use Sim/Não, ou um número que não seja negativo).',
+        checklist_de_outro_veiculo: 'Este modelo de checklist foi feito para outro veículo. Escolha um modelo geral ou o do veículo selecionado.',
+        nome_obrigatorio: 'Informe o nome.'
     };
+    // Erros de validação já vêm com a mensagem pronta do servidor
+    if (erro === 'validacao') textos.validacao = new URLSearchParams(window.location.search).get('msg') || 'Confira os dados informados.';
     const main = document.querySelector('main') || document.body;
     const div = document.createElement('div');
     div.className = 'alert alert-danger shadow-sm';
@@ -576,6 +605,7 @@ const AxionLayout = {
             <aside class="painel-menu"><div class="menu-box">
                 ${podeVistoriar ? '<a href="cadcheck.html" class="btn btn-warning fw-semibold w-100 mb-2 menu-cta"><i class="bi bi-plus-circle me-1"></i>Nova vistoria</a>' : ''}
                 <div class="menu-titulo">Menu</div>${menu}
+                ${ctx.versao ? `<div class="menu-versao small text-muted text-center mt-3" title="Versão instalada do sistema">Axion v${axionEsc(ctx.versao)}</div>` : ''}
             </div></aside>
             <div class="painel-conteudo"></div>`;
         const conteudo = layout.querySelector('.painel-conteudo');

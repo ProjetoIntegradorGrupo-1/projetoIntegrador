@@ -3,6 +3,7 @@
 require_once __DIR__ . '/conexao.php';
 require_once __DIR__ . '/backend/auth.php';
 require_once __DIR__ . '/backend/fotos.php';
+require_once __DIR__ . '/backend/validacao.php';
 $eu = axion_exigir_perfil(['admin', 'supervisor']);
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
@@ -72,6 +73,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         echo "<script>alert('E-mail inválido.'); window.history.back();</script>";
+        exit;
+    }
+    if (mb_strlen($senha_padrao) < 6) {
+        echo "<script>alert('A senha precisa ter pelo menos 6 caracteres.'); window.history.back();</script>";
+        exit;
+    }
+    // Datas (nascimento e validade da CNH), categoria da CNH, CEP, UF e telefone
+    $msgValidacao = axion_validar_pessoa([
+        'nome' => $nome_completo, 'email' => $email, 'cpf' => $cpf, 'perfil' => $perfil_solicitado, 'nascimento' => $dt_nasc,
+        'cnh' => $cnh, 'categoria_cnh' => $categoria_cnh, 'validade_cnh' => $validade_cnh, 'cep' => $cep, 'estado' => $estado, 'telefone' => $telefone,
+    ], true);
+    if ($msgValidacao) {
+        echo "<script>alert(" . json_encode($msgValidacao) . "); window.history.back();</script>";
         exit;
     }
 

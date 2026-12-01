@@ -185,7 +185,7 @@ function axion_garantir_estrutura(PDO $pdo): void {
             orientacao VARCHAR(255) DEFAULT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ");
-    axion_garantir_colunas($pdo, 'Checklist_Perguntas', [
+    $colunasNovasPerguntas = axion_garantir_colunas($pdo, 'Checklist_Perguntas', [
         'categoria'    => "VARCHAR(50) DEFAULT NULL AFTER id_checklist",
         'permite_foto' => "TINYINT(1) NOT NULL DEFAULT 0 AFTER obrigatorio",
     ]);
@@ -272,8 +272,11 @@ function axion_garantir_estrutura(PDO $pdo): void {
     axion_garantir_colunas($pdo, 'Checklist_Respostas', [
         'foto_resposta' => "VARCHAR(255) DEFAULT NULL AFTER resposta",
     ]);
-    // Subperguntas de texto já existentes passam a aceitar foto da avaria por padrão
-    $pdo->exec("UPDATE Checklist_Perguntas SET permite_foto = 1 WHERE id_pergunta_pai IS NOT NULL AND tipo = 'texto' AND permite_foto = 0");
+    // Subperguntas de texto que já existiam passam a aceitar foto da avaria por padrão.
+    // Só uma vez, quando a coluna é criada: depois disso vale o que o gestor marcar no modelo.
+    if (in_array('permite_foto', $colunasNovasPerguntas, true)) {
+        $pdo->exec("UPDATE Checklist_Perguntas SET permite_foto = 1 WHERE id_pergunta_pai IS NOT NULL AND tipo = 'texto' AND permite_foto = 0");
+    }
     // 7. Locações: o cliente pede um veículo disponível; admin/supervisor aprova e depois registra a devolução.
     //    status: pendente | ativa (aprovada, carro com o cliente) | recusada | cancelada | devolvida
     $pdo->exec("
@@ -419,13 +422,17 @@ function axion_garantir_estrutura(PDO $pdo): void {
 }
 
 /** Adiciona colunas que ainda não existem (bancos criados por versões antigas do sistema). */
-function axion_garantir_colunas(PDO $pdo, string $tabela, array $colunas): void {
+/** Cria as colunas que faltam e devolve os nomes das que acabaram de ser criadas. */
+function axion_garantir_colunas(PDO $pdo, string $tabela, array $colunas): array {
     $existentes = $pdo->query("SHOW COLUMNS FROM `$tabela`")->fetchAll(PDO::FETCH_COLUMN);
+    $criadas = [];
     foreach ($colunas as $col => $def) {
         if (!in_array($col, $existentes, true)) {
             $pdo->exec("ALTER TABLE `$tabela` ADD COLUMN `$col` $def");
+            $criadas[] = $col;
         }
     }
+    return $criadas;
 }
 
 /**

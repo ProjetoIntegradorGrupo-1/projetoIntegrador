@@ -2,6 +2,7 @@
 // criar_checklist_dinamico.php
 require_once __DIR__ . '/conexao.php';
 require_once __DIR__ . '/backend/auth.php';
+require_once __DIR__ . '/backend/validacao.php';
 $eu = axion_exigir_perfil(['admin', 'supervisor']);
 // Checklist criado pelo supervisor vai para o admin aprovar antes de poder ser usado
 $statusAprovacao = $eu['perfil'] === 'admin' ? 'aprovado' : 'pendente';
@@ -26,6 +27,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $categoriaModelo = count($categoriasUnicas) === 1 ? $categoriasUnicas[0] : ($categoriasUnicas[0] ?? 'outros');
     if ($descricao === '') {
         $descricao = 'Checklist multicategoria de vistoria veicular';
+    }
+    $msgValidacao = axion_validar_checklist($titulo, $categoriaModelo, is_array($_POST['perguntas'] ?? null) ? $_POST['perguntas'] : []);
+    if (!$msgValidacao && $id_veiculo) {
+        $stVeic = $pdo->prepare("SELECT COUNT(*) FROM Veiculos WHERE id_veiculo = :v");
+        $stVeic->execute([':v' => $id_veiculo]);
+        if (!(int)$stVeic->fetchColumn()) $msgValidacao = 'Veículo escolhido para o checklist não existe.';
+    }
+    if ($msgValidacao) {
+        echo "<script>alert(" . json_encode($msgValidacao) . "); window.history.back();</script>";
+        exit;
     }
 
     try {
