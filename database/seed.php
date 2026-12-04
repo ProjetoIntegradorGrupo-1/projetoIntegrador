@@ -1,16 +1,22 @@
 <?php
 /**
- * database/seed.php
- * Gerenciador de Schema (DDL), Validação de CPF e População Automática (Seed) do banco axion_db:
- * - 1 Administrador (admin@axion.com)
- * - 13 Supervisores (incluindo supervisor@axion.com)
- * - 100 Motoristas (incluindo motorista@axion.com)
- * - 250 Clientes (incluindo cliente@axion.com)
- * - 200 Veículos (Carros, utilitários e caminhões com placas Mercosul, Renavam e Chassi)
- * - 20 Modelos de Checklists (com perguntas e subperguntas condicionais)
- * - 150 Vistorias / Checklists Preenchidos
+ * ============================================================================
+ * database/seed.php — Estrutura do Banco (DDL), Validador de CPF e Carga Inicial
+ * ============================================================================
+ * QUANDO É CHAMADO:
+ *   1. Automaticamente por backend/config/conexao_banco.php para garantir tabelas e colunas.
+ *   2. Via POST na aba "Administração" do painel (apenas admin) quando clica em "Zerar banco".
+ *
+ * PRINCIPAIS FUNÇÕES DESTE ARQUIVO:
+ *   - axion_validar_cpf()        : algoritmo oficial módulo 11 usado no backend.
+ *   - axion_garantir_estrutura() : cria todas as tabelas (Usuarios, Veiculos, Checklists,
+ *                                  Checklist_Perguntas, Checklist_Execucoes, Checklist_Respostas, Locacoes).
+ *   - axion_criar_contas_base()  : cria as 4 contas de teste (admin/supervisor/motorista/cliente).
+ *   - axion_zerar_banco()        : limpa os dados e recria apenas as 4 contas base.
+ *   - axion_popular_banco()      : gerador opcional de massa de dados fictícios para demonstração.
  */
 
+/** Validação matemática oficial de CPF (dígitos verificadores pelo cálculo do módulo 11). */
 function axion_validar_cpf(string $cpf): bool {
     $num = preg_replace('/\D/', '', $cpf);
     if (strlen($num) !== 11 || preg_match('/^(\d)\1{10}$/', $num)) {
@@ -54,6 +60,10 @@ function axion_formatar_cpf_ApenasDigitosParaMascara(string $noveDigitos): strin
     return substr($num, 0, 3) . '.' . substr($num, 3, 3) . '.' . substr($num, 6, 3) . '-' . substr($num, 9, 2);
 }
 
+/**
+ * Cria todas as tabelas relacionais do Sistema Axion (se ainda não existirem)
+ * e aplica migrações leves de colunas em bancos já existentes sem apagar dados.
+ */
 function axion_garantir_estrutura(PDO $pdo): void {
     // 1. Tabela Usuarios
     $pdo->exec("
@@ -189,6 +199,12 @@ function axion_garantir_estrutura(PDO $pdo): void {
         'categoria'    => "VARCHAR(50) DEFAULT NULL AFTER id_checklist",
         'permite_foto' => "TINYINT(1) NOT NULL DEFAULT 0 AFTER obrigatorio",
     ]);
+    // Bancos antigos podem ter criado Checklist_Perguntas.categoria como NOT NULL;
+    // ajusta para aceitar NULL, pois subperguntas herdam a categoria da pergunta-mãe.
+    $colCat = $pdo->query("SHOW COLUMNS FROM Checklist_Perguntas LIKE 'categoria'")->fetch();
+    if ($colCat && strtoupper($colCat['Null'] ?? '') === 'NO') {
+        $pdo->exec("ALTER TABLE Checklist_Perguntas MODIFY COLUMN categoria VARCHAR(50) DEFAULT NULL");
+    }
 
     // 5. Tabela Checklist_Execucoes (Checklists preenchidos / Vistorias)
     $pdo->exec("
@@ -432,6 +448,7 @@ function axion_garantir_colunas(PDO $pdo, string $tabela, array $colunas): void 
  * Cria apenas as 4 contas de acesso (senha mudar123), sem carros, checklists ou vistorias.
  * O motorista de teste já nasce vinculado ao supervisor de teste.
  */
+/** Cria as 4 contas de acesso padrão (senha "mudar123" com password_hash) quando o banco nasce vazio. */
 function axion_criar_contas_base(PDO $pdo): void {
     $hash = password_hash('mudar123', PASSWORD_DEFAULT);
     $contas = [
@@ -461,6 +478,7 @@ function axion_criar_contas_base(PDO $pdo): void {
 }
 
 /** Apaga TODOS os dados (carros, usuários, checklists, vistorias) e recria só as 4 contas de acesso. */
+/** Remove todos os registros das tabelas operacionais (em ordem segura de chaves estrangeiras) e recria as 4 contas base. */
 function axion_zerar_banco(PDO $pdo): void {
     axion_garantir_estrutura($pdo);
     $pdo->exec("SET FOREIGN_KEY_CHECKS = 0");
@@ -894,8 +912,8 @@ function axion_popular_banco(PDO $pdo, bool $forcarReset = false): array {
 // Chamado diretamente pelo navegador: só o ADMIN pode zerar a base (POST vindo do painel).
 // A carga automática de dados fictícios foi desativada: a base começa vazia.
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'seed.php' && php_sapi_name() !== 'cli') {
-    require_once __DIR__ . '/../conexao.php';
-    require_once __DIR__ . '/../backend/auth.php';
+    require_once __DIR__ . '/../backend/config/conexao_banco.php';
+    require_once __DIR__ . '/../backend/compartilhado/autenticacao_sessao.php';
     axion_exigir_perfil(['admin']);
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'zerar') {
         axion_validar_csrf();
@@ -903,10 +921,8 @@ if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'seed.php' && php_sapi_name(
         // As contas foram recriadas: a sessão atual aponta para um id que não existe mais.
         $_SESSION = [];
         session_destroy();
-        header("Location: ../index.html?info=banco_zerado");
-        exit;
+        axion_redirecionar('frontend/paginas/autenticacao/login.html?info=banco_zerado');
     }
-    header("Location: ../oqfazer.php?aba=admin");
-    exit;
+    axion_redirecionar('frontend/paginas/painel.php?aba=admin');
 }
 ?>

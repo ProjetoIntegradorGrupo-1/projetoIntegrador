@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<!-- ==========================================================================
+     TELA: Registrar Não Conformidade e Foto da Avaria (RN05) | ACESSO: Autor da vistoria antes da assinatura | API: backend/api/roteador.php (obter_vistoria, salvar_nao_conformidade)
+     ========================================================================== -->
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Informações Adicionais do Veículo - Axion</title>
+    <!-- CSS do Bootstrap e Ícones FontAwesome -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="../../css/estilos_axion.css">
+    <link rel="icon" type="image/png" href="../../img/favicon.png">
+</head>
+
+<body class="bg-light" data-secao="vistorias" data-titulo="Registrar avaria">
+
+    <!-- TOAST DE RECOMENDAÇÃO (Disparado quando houver não conformidade) -->
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100;">
+        <div id="toastNaoConformidade" class="toast align-items-center text-white bg-warning border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body text-dark">
+                    <i class="bi bi-exclamation-triangle-fill me-2 text-danger"></i>
+                    <strong>Atenção:</strong> Resposta fora do padrão esperado. Favor registrar fotos e a descrição do problema.
+                </div>
+                <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <main class="container d-flex justify-content-center align-items-center min-vh-100 py-4">
+        <div class="card p-4 shadow-sm" style="max-width: 600px; width: 100%;">
+            <h1 class="h4 text-center mb-1">Informações adicionais das condições do veículo</h1>
+            <p class="text-center text-muted small mb-3" id="resumo-vistoria">Carregando vistoria...</p>
+
+            <div id="itens-fora-padrao" class="mb-3"></div>
+
+            <form action="../../../backend/api/roteador.php?acao=salvar_nao_conformidade" method="post" enctype="multipart/form-data" id="formNaoConformidade">
+                <input type="hidden" name="id_execucao" id="id_execucao">
+
+                <!-- Câmera (abre a câmera no celular) e anexo de imagem -->
+                <div class="d-flex justify-content-end gap-3 mb-2 pe-1">
+                    <label for="capturaCamera" class="btn btn-outline-primary btn-sm" title="Tirar Foto">
+                        <i class="bi bi-camera-fill fs-5"></i>
+                        <input type="file" id="capturaCamera" name="foto_evidencia" accept="image/*" capture="environment" class="d-none" onchange="mostrarNomeArquivo(this)">
+                    </label>
+                    <label for="anexoArquivo" class="btn btn-outline-secondary btn-sm" title="Anexar Imagem">
+                        <i class="bi bi-image fs-5"></i>
+                        <input type="file" id="anexoArquivo" name="documento_evidencia" accept="image/*" class="d-none" onchange="mostrarNomeArquivo(this)">
+                    </label>
+                </div>
+                <!-- Pré-visualização da imagem escolhida -->
+                <div id="preview-box" class="mb-3 d-none">
+                    <div class="position-relative d-inline-block">
+                        <img id="preview-img" alt="Imagem da avaria" class="img-thumbnail" style="max-height: 260px; max-width: 100%;">
+                        <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1" onclick="removerImagem()" title="Remover imagem">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                    <div class="small text-muted mt-1" id="preview-nome"></div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="descricao_detalhada" class="form-label fw-semibold">Descrição da não conformidade</label>
+                    <textarea name="descricao_detalhada" id="descricao_detalhada" class="form-control" rows="8" maxlength="5000" required
+                        placeholder="Descreva detalhadamente a avaria ou o problema encontrado..."></textarea>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center pt-2">
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <a href="../painel.php?aba=vistorias" class="btn btn-link text-decoration-none text-dark fw-bold ps-0" id="link-voltar">
+                            <i class="bi bi-chevron-left me-1"></i> Voltar ao painel
+                        </a>
+                        <a href="#" class="btn btn-sm btn-outline-warning d-none" id="link-corrigir"><i class="bi bi-pencil-square me-1"></i>Marquei errado: corrigir respostas</a>
+                    </div>
+                    <button type="submit" class="btn btn-primary fw-bold">
+                        Salvar e ir para assinaturas <i class="bi bi-chevron-right ms-1"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../../js/axion_comum.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", async function () {
+            const toast = new bootstrap.Toast(document.getElementById('toastNaoConformidade'), { delay: 5000 });
+            toast.show();
+
+            const id = new URLSearchParams(window.location.search).get('id');
+            document.getElementById('id_execucao').value = id || '';
+            const resp = await fetch(`../../../backend/api/roteador.php?acao=obter_vistoria&id=${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
+            const json = await resp.json();
+            if (!json.sucesso) {
+                document.getElementById('resumo-vistoria').textContent = json.erro || 'Vistoria não encontrada.';
+                document.querySelector('#formNaoConformidade button[type=submit]').disabled = true;
+                return;
+            }
+            const v = json.dados;
+            if (v.id_locacao) document.getElementById('link-voltar').href = '../painel.php?aba=locacoes';
+            if (v.pode_corrigir) {
+                const c = document.getElementById('link-corrigir');
+                c.href = `../vistorias/realizar_vistoria.html?editar=${v.id_execucao}`;
+                c.classList.remove('d-none');
+            }
+            // Depois da primeira assinatura a descrição não muda mais (quem assina depois vê o mesmo conteúdo)
+            if (!v.pode_editar_avaria) {
+                window.location.href = (v.pode_assinar ? '../vistorias/assinar_vistoria.html' : '../vistorias/visualizar_vistoria.html') + `?id=${v.id_execucao}`;
+                return;
+            }
+            document.getElementById('resumo-vistoria').textContent =
+                `Vistoria #${v.id_execucao} - ${v.placa_veiculo} - ${v.checklist_titulo}`;
+            if (v.detalhes_nao_conformidade) document.getElementById('descricao_detalhada').value = v.detalhes_nao_conformidade;
+            if (v.foto_url) {
+                document.getElementById('preview-img').src = v.foto_url;
+                document.getElementById('preview-nome').textContent = 'Imagem já salva nesta vistoria. Escolha outra para substituir.';
+                document.getElementById('preview-box').classList.remove('d-none');
+            }
+            const fora = (v.respostas || []).filter(r => r.conforme !== null && Number(r.conforme) === 0);
+            if (fora.length) {
+                document.getElementById('itens-fora-padrao').innerHTML =
+                    '<div class="alert alert-warning small mb-0"><strong>Itens fora do padrão:</strong><ul class="mb-0">' +
+                    fora.map(r => `<li>${axionEsc(r.pergunta_texto)} (resposta: ${axionEsc(r.resposta)})</li>`).join('') + '</ul></div>';
+            }
+        });
+
+        // Mostra a imagem escolhida (câmera ou galeria). Só uma imagem é enviada: escolher outra substitui a anterior.
+        let urlPreview = null;
+        function mostrarNomeArquivo(input) {
+            const arq = input.files && input.files[0];
+            if (!arq) return;
+            const outro = input.id === 'capturaCamera' ? 'anexoArquivo' : 'capturaCamera';
+            document.getElementById(outro).value = '';
+            if (!arq.type.startsWith('image/')) {
+                alert('Escolha um arquivo de imagem (foto).');
+                input.value = '';
+                return;
+            }
+            if (urlPreview) URL.revokeObjectURL(urlPreview);
+            urlPreview = URL.createObjectURL(arq);
+            document.getElementById('preview-img').src = urlPreview;
+            document.getElementById('preview-nome').textContent = `${arq.name} (${(arq.size / 1024 / 1024).toFixed(1)} MB)`;
+            document.getElementById('preview-box').classList.remove('d-none');
+        }
+
+        function removerImagem() {
+            ['capturaCamera', 'anexoArquivo'].forEach(id => document.getElementById(id).value = '');
+            if (urlPreview) URL.revokeObjectURL(urlPreview);
+            urlPreview = null;
+            document.getElementById('preview-img').removeAttribute('src');
+            document.getElementById('preview-box').classList.add('d-none');
+        }
+    </script>
+</body>
+
+</html>
