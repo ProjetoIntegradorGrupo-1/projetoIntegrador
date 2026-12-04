@@ -305,18 +305,19 @@ Protótipo inicial navegável (Lovable): https://check-ride-mentor.lovable.app/
 
 | Tela | Arquivo | Objetivo |
 |---|---|---|
-| Login | `index.html` | Entrar no sistema. |
-| Autocadastro de cliente | `cadastroCliente.html` | Cliente cria a conta (fica pendente). |
-| Esqueci a senha | `esqueciSenha.html` | Orienta o usuário a pedir a redefinição ao gestor. |
-| Painel principal | `oqfazer.php` | Abas por perfil: Início (indicadores), Veículos, Usuários, Checklists, Aprovações, Vistorias e Locações. |
-| Cadastro / edição / exclusão de usuário | `caduser.html`, `editarUsuario.html`, `excluirUsuario.html` | Gestão de usuários. |
-| Cadastro / edição / exclusão de veículo | `cadcar.html`, `editarVeiculo.html`, `excluirVeiculo.html` | Gestão de veículos. |
-| Criar / editar / ver / excluir checklist | `criarChecklist.html`, `editarChecklist.html`, `verChecklist.html`, `excluirChecklist.html` | Gestão e aprovação de modelos. |
-| Preencher vistoria | `cadcheck.html` | Responder ao checklist de um veículo. |
-| Não conformidade | `detalhesNaoConformidade.html` | Descrever a avaria e anexar a foto. |
-| Assinatura | `assinaturaChecklist.html` | Assinar a vistoria na tela. |
-| Ver vistoria | `verVistoria.html` | Detalhes, assinaturas, recusa e impressão em PDF. |
-| Meu perfil | `meuPerfil.html` | Dados, senha e foto do usuário. |
+| Ponto de entrada | `index.php` | Redireciona para o login ou para o painel principal. |
+| Login | `frontend/paginas/autenticacao/login.html` | Entrar no sistema. |
+| Autocadastro de cliente | `frontend/paginas/autenticacao/autocadastro_cliente.html` | Cliente cria a conta (fica pendente). |
+| Esqueci a senha | `frontend/paginas/autenticacao/recuperar_senha.html` | Orienta o usuário a pedir a redefinição ao gestor. |
+| Painel principal | `frontend/paginas/painel.php` | Abas por perfil: Início (indicadores), Veículos, Usuários, Checklists, Aprovações, Vistorias e Locações. |
+| Cadastro / edição / exclusão de usuário | `frontend/paginas/usuarios/cadastrar_usuario.html`, `editar_usuario.html`, `excluir_usuario.html` | Gestão de usuários. |
+| Cadastro / edição / exclusão de veículo | `frontend/paginas/veiculos/cadastrar_veiculo.html`, `editar_veiculo.html`, `excluir_veiculo.html` | Gestão de veículos. |
+| Criar / editar / ver / excluir modelo de checklist | `frontend/paginas/checklists/criar_modelo_checklist.html`, `editar_modelo_checklist.html`, `visualizar_modelo_checklist.html`, `excluir_modelo_checklist.html` | Gestão e aprovação de modelos. |
+| Realizar vistoria | `frontend/paginas/vistorias/realizar_vistoria.html` | Responder ao checklist de um veículo. |
+| Não conformidade | `frontend/paginas/vistorias/registrar_nao_conformidade.html` | Descrever a avaria e anexar a foto. |
+| Assinatura | `frontend/paginas/vistorias/assinar_vistoria.html` | Assinar a vistoria na tela. |
+| Visualizar vistoria | `frontend/paginas/vistorias/visualizar_vistoria.html` | Detalhes, assinaturas, recusa e impressão em PDF. |
+| Meu perfil | `frontend/paginas/usuarios/meu_perfil.html` | Dados, senha e foto do usuário. |
 
 ### 6.3 Quais perguntas podem ser respondidas pelo sistema?
 
@@ -434,21 +435,21 @@ A rastreabilidade relaciona as histórias de usuário às telas e às tabelas, g
 
 | História de Usuário | Tela | Objetivo |
 |---|---|---|
-| HU01 — Realizar login | `index.html` | Entrar no sistema. |
-| HU02, HU03 — Cadastrar e gerenciar usuários | `caduser.html`, `editarUsuario.html`, `excluirUsuario.html` | Manter os cadastros de usuários. |
-| HU04 — Autocadastro de cliente | `cadastroCliente.html` | Cliente cria a conta. |
-| HU05 — Aprovar cadastro de cliente | `oqfazer.php` (aba Usuários) | Liberar ou recusar o acesso. |
-| HU06 — Meu perfil | `meuPerfil.html` | Dados, senha e foto. |
-| HU07 — Gerenciar veículos | `cadcar.html`, `editarVeiculo.html`, `excluirVeiculo.html` | Manter a frota. |
-| HU08, HU09, HU10 — Criar, editar e arquivar checklist | `criarChecklist.html`, `editarChecklist.html`, `excluirChecklist.html` | Montar os modelos e suas perguntas. |
-| HU11 — Aprovar checklist | `verChecklist.html`, `oqfazer.php` (aba Aprovações) | Aprovar ou rejeitar modelos. |
-| HU12 — Realizar vistoria | `cadcheck.html` | Responder ao checklist. |
-| HU13 — Registrar não conformidade | `detalhesNaoConformidade.html` | Descrever a avaria e anexar a foto. |
-| HU14, HU16 — Assinar vistoria e enviar para manutenção | `assinaturaChecklist.html` | Concluir a vistoria. |
-| HU15, HU17 — Recusar, consultar e imprimir vistoria | `verVistoria.html`, `oqfazer.php` (aba Vistorias) | Histórico e relatório. |
-| HU18, HU20 — Solicitar locação e fazer vistorias | `oqfazer.php` (aba Locações), `cadcheck.html` | Ciclo da locação do cliente. |
-| HU19, HU21 — Avaliar locação e registrar devolução | `oqfazer.php` (aba Locações) | Ciclo da locação do gestor. |
-| HU22 — Painel de indicadores | `oqfazer.php` (aba Início) | Acompanhar a operação. |
+| HU01 — Realizar login | `frontend/paginas/autenticacao/login.html` | Entrar no sistema. |
+| HU02, HU03 — Cadastrar e gerenciar usuários | `frontend/paginas/usuarios/cadastrar_usuario.html`, `editar_usuario.html`, `excluir_usuario.html` | Manter os cadastros de usuários. |
+| HU04 — Autocadastro de cliente | `frontend/paginas/autenticacao/autocadastro_cliente.html` | Cliente cria a conta. |
+| HU05 — Aprovar cadastro de cliente | `frontend/paginas/painel.php` (aba Usuários) | Liberar ou recusar o acesso. |
+| HU06 — Meu perfil | `frontend/paginas/usuarios/meu_perfil.html` | Dados, senha e foto. |
+| HU07 — Gerenciar veículos | `frontend/paginas/veiculos/cadastrar_veiculo.html`, `editar_veiculo.html`, `excluir_veiculo.html` | Manter a frota. |
+| HU08, HU09, HU10 — Criar, editar e arquivar checklist | `frontend/paginas/checklists/criar_modelo_checklist.html`, `editar_modelo_checklist.html`, `excluir_modelo_checklist.html` | Montar os modelos e suas perguntas. |
+| HU11 — Aprovar checklist | `frontend/paginas/checklists/visualizar_modelo_checklist.html`, `frontend/paginas/painel.php` (aba Aprovações) | Aprovar ou rejeitar modelos. |
+| HU12 — Realizar vistoria | `frontend/paginas/vistorias/realizar_vistoria.html` | Responder ao checklist. |
+| HU13 — Registrar não conformidade | `frontend/paginas/vistorias/registrar_nao_conformidade.html` | Descrever a avaria e anexar a foto. |
+| HU14, HU16 — Assinar vistoria e enviar para manutenção | `frontend/paginas/vistorias/assinar_vistoria.html` | Concluir a vistoria. |
+| HU15, HU17 — Recusar, consultar e imprimir vistoria | `frontend/paginas/vistorias/visualizar_vistoria.html`, `frontend/paginas/painel.php` (aba Vistorias) | Histórico e relatório. |
+| HU18, HU20 — Solicitar locação e fazer vistorias | `frontend/paginas/painel.php` (aba Locações), `frontend/paginas/vistorias/realizar_vistoria.html` | Ciclo da locação do cliente. |
+| HU19, HU21 — Avaliar locação e registrar devolução | `frontend/paginas/painel.php` (aba Locações) | Ciclo da locação do gestor. |
+| HU22 — Painel de indicadores | `frontend/paginas/painel.php` (aba Início) | Acompanhar a operação. |
 
 ### 9.2 Tela × Modelo Conceitual
 
@@ -470,6 +471,19 @@ A rastreabilidade relaciona as histórias de usuário às telas e às tabelas, g
 
 <img width="3618" height="2031" alt="PMC_Axion" src="https://github.com/user-attachments/assets/eef26cd4-c789-4e08-87a9-6c2bae719f57" />
 
+
+---
+
+## ESTRUTURA DE PASTAS
+
+- `index.php` — porta de entrada (redireciona para o login ou para o painel).
+- `frontend/paginas/` — telas organizadas por módulo (`autenticacao/`, `usuarios/`, `veiculos/`, `checklists/`, `vistorias/`) e `painel.php`.
+- `frontend/css/`, `frontend/js/`, `frontend/img/` — estilos (`estilos_axion.css`), scripts (`axion_comum.js`, `painel.js`) e imagens.
+- `backend/config/` — conexão com o banco de dados (`conexao_banco.php`).
+- `backend/compartilhado/` — autenticação/sessão/CSRF (`autenticacao_sessao.php`) e gestão de fotos (`gerenciador_fotos.php`).
+- `backend/acoes/` — processadores de formulários HTML (login, logout, cadastros e criação de checklists).
+- `backend/api/` — API JSON modularizada (`roteador.php`, `helpers.php`, `painel_e_busca.php`, `usuarios.php`, `veiculos.php`, `checklists.php`, `vistorias.php`, `locacoes.php`).
+- `database/` — schema completo (`axion_db_completo.sql`), `seed.php` e fotos de exemplo.
 
 ---
 
